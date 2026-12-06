@@ -1,0 +1,97 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="#home" (click)="$event.preventDefault(); go('overview')">
+      <span class="brand-copy"><img class="brand-logo" src="/brand-logo.png" alt="Successful"><small>WHATSAPP CRM</small></span>
+    </a>
+
+    <div class="workspace-label">WORKSPACE</div>
+    <button class="tenant-picker" type="button" (click)="go('onboarding')">
+      <span class="tenant-avatar">{{ selectedTenant()?.phoneNumberId?.slice(-2) ?? '＋' }}</span>
+      <span class="tenant-copy"><strong>{{ selectedTenant()?.phoneNumberId ?? 'Connect a number' }}</strong><small>{{ selectedTenant()?.messagingTier ?? 'Set up your workspace' }}</small></span>
+      <span class="picker-chevron">⌄</span>
+    </button>
+    <label class="tenant-select-label" for="tenant-select">Switch workspace</label>
+    <select id="tenant-select" [value]="tenantSelection.selectedTenantId() ?? ''" (change)="selectTenant($any($event.target).value)">
+      @for (tenant of tenants(); track tenant.tenantId) {
+        <option [value]="tenant.tenantId">{{ tenant.phoneNumberId }} · {{ tenant.messagingTier }}</option>
+      }
+      @if (!tenants().length) { <option value="">No connected numbers</option> }
+    </select>
+
+    <div class="nav-label">MANAGE</div>
+    <nav>
+      <button [class.active]="section() === 'overview'" (click)="go('overview')"><span class="nav-icon">⌂</span> Overview</button>
+      <button [class.active]="section() === 'contacts'" (click)="go('contacts')"><span class="nav-icon">◉</span> Contacts <span class="nav-count">{{ contacts().length }}</span></button>
+      <button [class.active]="section() === 'inbox'" (click)="go('inbox')"><span class="nav-icon">▤</span> Inbox @if (inbox()?.activeContactCount) { <span class="nav-count">{{ inbox()?.activeContactCount }}</span> }</button>
+    </nav>
+
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-note"><span class="live-dot"></span><span><strong>WhatsApp connection</strong><small>Managed by Meta</small></span><span class="status-check">✓</span></div>
+    <button class="admin-link" [class.active]="section() === 'onboarding'" (click)="go('onboarding')"><span class="nav-icon">＋</span> Add a workspace</button>
+    <div class="profile"><span class="profile-avatar">S</span><span><strong>Successful admin</strong><small>Workspace owner</small></span><button aria-label="Profile menu">···</button></div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="breadcrumbs"><span>Workspace</span><b>/</b><strong>{{ section() === 'onboarding' ? 'Admin onboarding' : section() | titlecase }}</strong></div>
+      <div class="top-actions"><span class="system-status"><i></i> All systems normal</span><button class="help-button">? <span>Help</span></button><span class="top-avatar">R</span></div>
+    </header>
+
+    @if (error()) { <div class="alert error-alert"><span>!</span><div>{{ error() }}</div><button (click)="error.set('')">×</button></div> }
+    @if (notice()) { <div class="alert success-alert"><span>✓</span><div>{{ notice() }}</div><button (click)="notice.set('')">×</button></div> }
+
+    @if (section() === 'overview') {
+      <section class="page-heading"><div><p class="eyebrow">{{ today | date:'EEEE, MMMM d, y' | uppercase }}</p><h1>Good morning<span class="sun">✳</span></h1><p class="subheading">Here’s what’s happening with your WhatsApp workspace.</p></div><button class="primary-button" (click)="go('contacts')"><span>＋</span> Add a contact</button></section>
+      @if (!selectedTenant()) {
+        <section class="empty-setup"><div class="setup-icon">✦</div><h2>Your workspace starts here</h2><p>Connect a WhatsApp Business number, then manage contacts and customer conversations from one place.</p><button class="primary-button" (click)="go('onboarding')">Connect WhatsApp number <span>→</span></button></section>
+      } @else {
+        <section class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span>Total contacts</span><span class="stat-icon lilac">◉</span></div><strong>{{ contacts().length }}</strong><small><span class="trend">↗</span> Contact list for this workspace</small><div class="sparkline purple"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Active conversations</span><span class="stat-icon mint">▤</span></div><strong>{{ inbox()?.activeContactCount ?? '—' }}</strong><small><span class="trend">●</span> Within the 24-hour service window</small><div class="sparkline green"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Messaging tier</span><span class="stat-icon peach">⌁</span></div><strong class="tier-stat">{{ health()?.messagingTier ?? selectedTenant()?.messagingTier ?? 'Unknown' }}</strong><small>{{ health()?.messagingTierCapacity ? (health()?.messagingTierCapacity | number) + ' conversations per day' : 'Meta messaging capacity' }}</small><div class="tier-meter"><i></i><i></i><i></i><i></i><i></i></div></article>
+        </section>
+        <section class="overview-grid">
+          <article class="panel health-panel"><div class="panel-heading"><div><h2>WhatsApp number health</h2><p>Connection status for your business number</p></div><span class="health-pill" [class.stale]="health()?.isStale">{{ health()?.isStale ? 'Needs refresh' : 'Healthy' }} <i></i></span></div>
+            <div class="number-health"><div class="wa-badge">◉</div><div><strong>+{{ selectedTenant()?.phoneNumberId }}</strong><small>Phone number ID · {{ health()?.phoneNumberId ?? selectedTenant()?.phoneNumberId }}</small></div><span class="verified">✓ Verified</span></div>
+            <div class="health-details"><div><small>QUALITY RATING</small><strong>{{ health()?.qualityRating ?? selectedTenant()?.phoneNumberQualityRating ?? 'Unknown' }}</strong></div><div><small>MESSAGING TIER</small><strong>{{ health()?.messagingTier ?? selectedTenant()?.messagingTier ?? 'Unknown' }}</strong></div><div><small>LAST CHECKED</small><strong>{{ health()?.lastSyncedAt ? (health()?.lastSyncedAt | date:'MMM d, h:mm a') : 'Not synced yet' }}</strong></div></div>
+            @if (health()?.warning || health()?.lastSyncError) { <p class="warning-note">{{ health()?.warning ?? health()?.lastSyncError }}</p> }
+          </article>
+          <article class="panel inbox-preview"><div class="panel-heading"><div><h2>Recent conversations</h2><p>Customers in their service window</p></div><button class="text-button" (click)="go('inbox')">View inbox <span>→</span></button></div>
+            @for (person of inbox()?.contacts?.slice(0, 3) ?? []; track person.contactId) { <button class="conversation-row" (click)="go('inbox')"><span class="contact-avatar">{{ person.phone.slice(-2) }}</span><span class="conversation-copy"><strong>{{ person.phone }}</strong><small>{{ person.messages.length ? (person.messages[person.messages.length - 1].textBody || 'New message received') : 'New message received' }}</small></span><span class="conversation-time">{{ person.lastInboundAt | date:'h:mm a' }}</span></button> }
+            @if (!(inbox()?.contacts?.length)) { <div class="empty-inline"><span>▤</span><strong>All caught up</strong><small>New conversations will appear here.</small></div> }
+          </article>
+        </section>
+        <section class="panel contact-preview"><div class="panel-heading"><div><h2>Recently added contacts</h2><p>Your latest opted-in customers</p></div><button class="text-button" (click)="go('contacts')">View all contacts <span>→</span></button></div>
+          <div class="table-wrap"><table><thead><tr><th>CONTACT</th><th>OPT-IN STATUS</th><th>SOURCE</th><th>LAST ACTIVE</th><th></th></tr></thead><tbody>@for (contact of contacts().slice(0, 5); track contact.contactId) { <tr><td><span class="table-contact-avatar">{{ contact.phone.slice(-2) }}</span><strong>{{ contact.phone }}</strong></td><td><span class="status-chip" [class.opted-out]="contact.optInStatus === 'OptedOut'">{{ contact.optInStatus }}</span></td><td>{{ contact.source || '—' }}</td><td>{{ contact.lastInboundAt ? (contact.lastInboundAt | date:'MMM d, h:mm a') : '—' }}</td><td><button class="row-menu">···</button></td></tr> }</tbody></table></div>
+          @if (!contacts().length) { <div class="table-empty">Your contacts will show here when they opt in.</div> }
+        </section>
+      }
+    }
+
+    @if (section() === 'contacts') {
+      <section class="page-heading"><div><p class="eyebrow">YOUR AUDIENCE</p><h1>Contacts</h1><p class="subheading">Keep your opted-in WhatsApp audience organized.</p></div><button class="primary-button" (click)="focusContact()"><span>＋</span> Add a contact</button></section>
+      <section class="panel add-contact-panel"><div><span class="add-contact-icon">＋</span><div><h2>Add an opted-in contact</h2><p>Only add people who have agreed to receive WhatsApp messages.</p></div></div><form class="add-contact-form" (ngSubmit)="addContact()"><label><span>PHONE NUMBER</span><input id="contact-phone" name="phone" [(ngModel)]="newContact.phone" placeholder="+1 555 000 0000" required></label><label><span>SOURCE</span><input name="source" [(ngModel)]="newContact.source" placeholder="Website, event…" required></label><button class="primary-button" [disabled]="saving()">Add contact <span>→</span></button></form></section>
+      <section class="panel table-panel"><div class="panel-heading"><div><h2>All contacts <span class="count-badge">{{ contacts().length }}</span></h2><p>Contacts with recorded consent for this number</p></div><label class="search-box"><span>⌕</span><input [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Search phone number"></label></div>
+        <div class="table-wrap"><table><thead><tr><th>CONTACT</th><th>STATUS</th><th>TAGS</th><th>OPTED IN</th><th>LAST INBOUND</th><th></th></tr></thead><tbody>@for (contact of contacts(); track contact.contactId) { <tr><td><span class="table-contact-avatar">{{ contact.phone.slice(-2) }}</span><strong>{{ contact.phone }}</strong></td><td><span class="status-chip" [class.opted-out]="contact.optInStatus === 'OptedOut'">{{ contact.optInStatus }}</span></td><td><span class="tag-list">@for (tag of contact.tags; track tag) { <span class="tag">{{ tag }}</span> } @if (!contact.tags.length) { <span class="muted">—</span> }</span></td><td>{{ contact.optInTimestamp ? (contact.optInTimestamp | date:'MMM d, y') : '—' }}</td><td>{{ contact.lastInboundAt ? (contact.lastInboundAt | date:'MMM d, h:mm a') : '—' }}</td><td><button class="row-menu">···</button></td></tr> }</tbody></table></div>
+        @if (!contacts().length) { <div class="table-empty">No contacts yet. Add a contact after confirming their opt-in.</div> }
+      </section>
+    }
+
+    @if (section() === 'inbox') {
+      <section class="page-heading"><div><p class="eyebrow">CUSTOMER SERVICE</p><h1>Inbox</h1><p class="subheading">Reply to customers while their 24-hour service window is open.</p></div><button class="secondary-button" (click)="loadInbox()">↻ Refresh</button></section>
+      <section class="inbox-layout"><aside class="panel inbox-list"><div class="inbox-list-head"><strong>Open conversations</strong><span>{{ inbox()?.activeContactCount ?? 0 }}</span></div>@for (person of inbox()?.contacts ?? []; track person.contactId) { <article class="inbox-person"><span class="contact-avatar">{{ person.phone.slice(-2) }}</span><div><strong>{{ person.phone }}</strong><small>{{ person.messages.length ? (person.messages[person.messages.length - 1].textBody || 'Message received') : 'Message received' }}</small></div><time>{{ person.lastInboundAt | date:'h:mm a' }}</time></article> } @if (!inbox()?.contacts?.length) { <div class="empty-inline"><span>▤</span><strong>No open conversations</strong><small>When a customer messages you, the chat will appear here.</small></div> }</aside>
+        <div class="panel chat-panel">@if (inbox()?.contacts?.length) { @for (person of inbox()?.contacts ?? []; track person.contactId) { <article class="chat-thread"><header><span class="contact-avatar">{{ person.phone.slice(-2) }}</span><div><strong>{{ person.phone }}</strong><small>Service window closes {{ person.windowExpiresAt | date:'h:mm a' }}</small></div><span class="window-pill"><i></i> 24h window open</span></header><div class="messages">@for (message of person.messages; track message.id) { <div class="message-bubble"><p>{{ message.textBody || '[' + message.type + ' message]' }}</p><small>{{ message.receivedAt | date:'h:mm a' }}</small></div> }</div><form class="reply-form" (ngSubmit)="sendReply(person.contactId)"><input [name]="'reply-' + person.contactId" [(ngModel)]="replyDraft[person.contactId]" placeholder="Write a reply…" maxlength="4096"><button class="primary-button" [disabled]="saving() || !(replyDraft[person.contactId] ?? '').trim()">Send <span>↑</span></button></form></article> } } @else { <div class="chat-empty"><div class="chat-empty-art">◌</div><h2>Your inbox is ready</h2><p>Conversations from customers appear here while their 24-hour reply window is open.</p></div> }</div>
+      </section>
+    }
+
+    @if (section() === 'onboarding') {
+      <section class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Connect a workspace</h1><p class="subheading">Bring a WhatsApp Business number into Successful.</p></div></section>
+      <div class="onboarding-layout"><section class="panel onboarding-card"><div class="onboarding-intro"><div class="onboard-icon">✳</div><div><h2>WhatsApp Business setup</h2><p>Enter your Meta Business Platform credentials. Secrets are stored in the configured Key Vault.</p></div></div>
+        <form class="onboarding-form" (ngSubmit)="createTenant()"><div class="field-grid"><label><span>WHATSAPP BUSINESS ACCOUNT ID</span><input name="wabaId" [(ngModel)]="onboarding.wabaId" placeholder="e.g. 102938475610" required maxlength="64"><small>Found in your Meta Business settings.</small></label><label><span>PHONE NUMBER ID</span><input name="phoneNumberId" [(ngModel)]="onboarding.phoneNumberId" placeholder="e.g. 109876543210" required maxlength="64"><small>The ID of the number connected to WhatsApp.</small></label></div><label><span>PERMANENT ACCESS TOKEN</span><input type="password" name="token" [(ngModel)]="onboarding.permanentAccessToken" placeholder="Paste your system user token" required maxlength="4096"><small>Stored securely in Key Vault and never shown again.</small></label><div class="field-grid"><label><span>WEBHOOK VERIFY TOKEN <em>OPTIONAL</em></span><input name="webhook" [(ngModel)]="onboarding.webhookVerifyToken" placeholder="Generate one automatically"></label><label><span>GRAPH API VERSION</span><input name="version" [(ngModel)]="onboarding.graphApiVersion" placeholder="25.0" maxlength="16"></label></div><div class="form-footer"><p><span class="secure-icon">▣</span> Credentials are encrypted and stored securely.</p><button class="primary-button" type="submit" [disabled]="saving() || !onboarding.wabaId || !onboarding.phoneNumberId || !onboarding.permanentAccessToken">{{ saving() ? 'Connecting…' : 'Connect workspace' }} <span>→</span></button></div></form>
+      </section><aside class="onboarding-aside"><div class="aside-illustration"><span class="orb orb-one"></span><span class="orb orb-two"></span><div class="phone-illustration"><span class="phone-top"></span><span class="phone-bubble">Hello there!<br><i></i></span><span class="phone-bubble right">Welcome 👋<br><i></i></span><span class="phone-input"></span></div><div class="floating-check">✓</div></div><h3>Before you connect</h3><ul><li><span>✓</span> Your Meta business is verified</li><li><span>✓</span> A phone number is registered</li><li><span>✓</span> A system user token is ready</li></ul><div class="aside-help">Need help getting started? <a href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noreferrer">View Meta’s guide ↗</a></div></aside></div>
+      @if (created(); as result) { <section class="panel created-panel"><div class="created-check">✓</div><div><h2>Workspace connected</h2><p>Tenant ID <code>{{ result.tenantId }}</code></p>@if (result.webhookVerifyTokenGenerated && result.generatedWebhookVerifyToken) { <div class="token-once"><strong>Copy your generated webhook verify token now</strong><code>{{ result.generatedWebhookVerifyToken }}</code></div> }</div></section> }
+      <section class="connected-list"><div class="connected-heading"><div><h2>Connected workspaces</h2><p>{{ tenants().length }} WhatsApp number{{ tenants().length === 1 ? '' : 's' }} connected</p></div></div>@for (tenant of tenants(); track tenant.tenantId) { <button class="connected-row" (click)="selectTenant(tenant.tenantId); go('overview')"><span class="wa-badge">◉</span><span><strong>+{{ tenant.phoneNumberId }}</strong><small>WABA {{ tenant.wabaId }} · {{ tenant.messagingTier }}</small></span><span class="health-pill">{{ tenant.phoneNumberQualityRating }} <i></i></span><span class="connected-arrow">→</span></button> } @if (!tenants().length) { <div class="empty-connected">No workspaces connected yet.</div> }</section>
+    }
+    <footer class="page-footer"><span>© 2026 Successful</span><span>Built for better conversations <i>♥</i></span><a href="/health" target="_blank">API status ↗</a></footer>
+  </main>
+</div>
