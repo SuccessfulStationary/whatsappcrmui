@@ -56,6 +56,7 @@ export class AppComponent implements OnInit, OnDestroy {
   authBusy = false;
   authError = '';
   private inboxRefreshHandle: ReturnType<typeof setInterval> | null = null;
+  private campaignRefreshHandle: ReturnType<typeof setInterval> | null = null;
   private greetingRefreshHandle: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
@@ -63,6 +64,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.auth.authenticated() && !this.auth.mustChangePassword()) this.loadTenants();
   }
   ngOnDestroy(): void {
+    this.stopCampaignPolling();
     this.stopInboxPolling();
     if (this.greetingRefreshHandle !== null) clearInterval(this.greetingRefreshHandle);
   }
@@ -90,7 +92,7 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  logout(): void { this.stopInboxPolling(); this.auth.clear(); this.tenants.set([]); this.inbox.set(null); this.contacts.set([]); }
+  logout(): void { this.stopInboxPolling(); this.stopCampaignPolling(); this.auth.clear(); this.tenants.set([]); this.inbox.set(null); this.contacts.set([]); }
 
   loadTenants(selectId?: string): void {
     this.adminApi.listTenants().subscribe({
@@ -114,6 +116,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.section.set(section);
     this.error.set('');
     if (section === 'inbox') this.startInboxPolling(); else this.stopInboxPolling();
+    if (section === 'campaigns') this.startCampaignPolling(); else this.stopCampaignPolling();
     if (section === 'contacts') this.loadContacts();
     if (section === 'inbox') this.loadInbox();
     if (section === 'campaigns') { this.loadTemplates(); this.loadCampaigns(); }
@@ -199,6 +202,25 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   loadCampaigns(): void { this.tenantApi.listCampaigns().subscribe({ next: rows => this.campaigns.set(rows), error: error => this.showError(error) }); }
+  campaignProgress(campaign: Campaign): number {
+    if (campaign.status === 'Completed') return 100;
+    if (campaign.targetRecipientCount <= 0) return 0;
+    return Math.min(100, Math.round(((campaign.sentCount + campaign.failedCount) / campaign.targetRecipientCount) * 100));
+  }
+
+  private startCampaignPolling(): void {
+    this.stopCampaignPolling();
+    this.campaignRefreshHandle = setInterval(() => {
+      if (this.section() === 'campaigns' && this.auth.authenticated() && !this.auth.mustChangePassword()) this.loadCampaigns();
+    }, 5000);
+  }
+
+  private stopCampaignPolling(): void {
+    if (this.campaignRefreshHandle !== null) {
+      clearInterval(this.campaignRefreshHandle);
+      this.campaignRefreshHandle = null;
+    }
+  }
 
   onTemplateChange(id: string): void { this.selectedTemplate.set(id); this.draftCampaignId.set(''); }
   onSegmentSourceChange(source: string): void { this.segmentSource.set(source); this.campaignPreview.set(null); this.draftCampaignId.set(''); }
