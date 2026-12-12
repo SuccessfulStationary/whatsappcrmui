@@ -53,7 +53,7 @@ export interface Inbox {
   contacts: InboxContact[];
 }
 export interface InboxContact { contactId: string; phone: string; lastInboundAt: string; windowExpiresAt: string; messages: InboxMessage[]; }
-export interface InboxMessage { id: string; metaMessageId: string; fromPhone: string; type: string; textBody: string | null; receivedAt: string; }
+export interface InboxMessage { id: string; metaMessageId: string; fromPhone: string; type: string; textBody: string | null; receivedAt: string; direction: 'inbound' | 'outbound'; }
 export interface ReplyResult { succeeded: boolean; messageId: string | null; errorCode: string | null; errorMessage: string | null; }
 
 export interface PhoneHealth {
