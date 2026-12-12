@@ -68,3 +68,10 @@ export interface PhoneHealth {
   lastSyncError: string | null;
   warning: string | null;
 }
+
+export interface WhatsAppTemplate { id: string; name: string; language: string; category: string; status: string; componentsJson: string; }
+export interface Campaign { id: string; status: string; templateName: string; targetRecipientCount: number; sentCount: number; failedCount: number; startedAt: string | null; completedAt: string | null; failureReason: string | null; }
+export interface CampaignCreated { campaignId: string; status: string; templateName: string; }
+export interface CampaignLaunch { campaignId: string; jobId: string; status: string; }
+export interface CampaignPreview { recipientCount: number; recipientLimit: number | null; withinLimit: boolean; }
+export interface AutoReplySettings { enabled: boolean; welcomeReplyText: string; quoteKeyword: string; quoteReplyText: string; }

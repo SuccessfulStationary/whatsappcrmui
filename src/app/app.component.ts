@@ -3,10 +3,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AdminApiService, TenantApiService } from './api.services';
-import { Contact, CreateTenantRequest, CreatedTenant, Inbox, PhoneHealth, Tenant } from './api.models';
+import { AutoReplySettings, Campaign, CampaignPreview, Contact, Inbox, PhoneHealth, Tenant, WhatsAppTemplate } from './api.models';
 import { TenantSelectionService } from './tenant-selection.service';
 
-type Section = 'overview' | 'contacts' | 'inbox' | 'onboarding';
+type Section = 'overview' | 'contacts' | 'inbox' | 'campaigns' | 'automation';
 
 @Component({
   selector: 'crm-root',
@@ -28,11 +28,17 @@ export class AppComponent implements OnInit {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
-  readonly created = signal<CreatedTenant | null>(null);
+  readonly templates = signal<WhatsAppTemplate[]>([]);
+  readonly campaigns = signal<Campaign[]>([]);
+  readonly campaignPreview = signal<CampaignPreview | null>(null);
+  readonly draftCampaignId = signal('');
+  readonly autoReply = signal<AutoReplySettings>({ enabled: false, welcomeReplyText: '', quoteKeyword: 'QUOTE', quoteReplyText: '' });
+  readonly selectedTemplate = signal('');
+  readonly segmentSource = signal('');
+  readonly templateComponentsJson = signal('[]');
   readonly search = signal('');
   readonly selectedTenant = computed(() => this.tenants().find(t => t.tenantId === this.tenantSelection.selectedTenantId()) ?? null);
 
-  onboarding: CreateTenantRequest = { wabaId: '', phoneNumberId: '', permanentAccessToken: '', webhookVerifyToken: '', graphApiVersion: '25.0' };
   newContact = { phone: '', source: 'manual-import' };
   replyDraft: Record<string, string | undefined> = {};
 
@@ -61,6 +67,8 @@ export class AppComponent implements OnInit {
     this.error.set('');
     if (section === 'contacts') this.loadContacts();
     if (section === 'inbox') this.loadInbox();
+    if (section === 'campaigns') { this.loadTemplates(); this.loadCampaigns(); }
+    if (section === 'automation') this.loadAutoReply();
   }
 
   loadWorkspace(): void {
@@ -80,18 +88,6 @@ export class AppComponent implements OnInit {
   onSearch(value: string): void { this.search.set(value); this.loadContacts(); }
 
   focusContact(): void { document.getElementById('contact-phone')?.focus(); }
-
-  createTenant(): void {
-    this.saving.set(true); this.error.set(''); this.notice.set(''); this.created.set(null);
-    this.adminApi.createTenant({ ...this.onboarding }).subscribe({
-      next: result => {
-        this.saving.set(false); this.created.set(result); this.notice.set('Workspace connected. Copy the one-time webhook token if it was generated.');
-        this.onboarding = { wabaId: '', phoneNumberId: '', permanentAccessToken: '', webhookVerifyToken: '', graphApiVersion: '25.0' };
-        this.loadTenants(result.tenantId);
-      },
-      error: error => { this.saving.set(false); this.showError(error); }
-    });
-  }
 
   addContact(): void {
     if (!this.newContact.phone.trim()) return;
@@ -114,6 +110,64 @@ export class AppComponent implements OnInit {
     this.saving.set(true); this.error.set('');
     this.tenantApi.reply(contactId, message).subscribe({
       next: result => { this.saving.set(false); if (result.succeeded) { this.replyDraft[contactId] = ''; this.notice.set('Reply sent.'); this.loadInbox(false); } else this.error.set(result.errorMessage ?? 'The reply could not be sent.'); },
+      error: error => { this.saving.set(false); this.showError(error); }
+    });
+  }
+
+  loadTemplates(): void {
+    this.tenantApi.getTemplates().subscribe({
+      next: rows => { this.templates.set(rows); if (!rows.some(t => t.id === this.selectedTemplate() && t.status === 'APPROVED' && t.category === 'MARKETING')) this.onTemplateChange(rows.find(t => t.status === 'APPROVED' && t.category === 'MARKETING')?.id ?? ''); },
+      error: error => this.showError(error)
+    });
+  }
+
+  loadCampaigns(): void { this.tenantApi.listCampaigns().subscribe({ next: rows => this.campaigns.set(rows), error: error => this.showError(error) }); }
+
+  onTemplateChange(id: string): void { this.selectedTemplate.set(id); this.draftCampaignId.set(''); }
+  onSegmentSourceChange(source: string): void { this.segmentSource.set(source); this.campaignPreview.set(null); this.draftCampaignId.set(''); }
+  onComponentsChange(value: string): void { this.templateComponentsJson.set(value); this.draftCampaignId.set(''); }
+
+  previewRecipients(): void {
+    this.saving.set(true); this.error.set('');
+    this.tenantApi.previewCampaign(this.segmentSource()).subscribe({
+      next: result => { this.saving.set(false); this.campaignPreview.set(result); this.draftCampaignId.set(''); },
+      error: error => { this.saving.set(false); this.showError(error); }
+    });
+  }
+
+  createCampaignDraft(): void {
+    if (!this.selectedTemplate()) return;
+    if (!this.campaignPreview() || !this.campaignPreview()!.withinLimit) { this.error.set('Preview recipients and confirm the audience is within your messaging limit first.'); return; }
+    const source = this.segmentSource().trim();
+    let segment: string | null = null;
+    if (source) segment = JSON.stringify({ source });
+    this.saving.set(true); this.error.set(''); this.notice.set('');
+    this.tenantApi.createCampaign(this.selectedTemplate(), segment, this.templateComponentsJson()).subscribe({
+      next: draft => { this.saving.set(false); this.draftCampaignId.set(draft.campaignId); this.notice.set('Draft saved. Review the recipient count, then launch when ready.'); this.loadCampaigns(); },
+      error: error => { this.saving.set(false); this.showError(error); }
+    });
+  }
+
+  launchDraft(): void {
+    const id = this.draftCampaignId();
+    if (!id || !this.campaignPreview()?.withinLimit || !window.confirm(`Launch this broadcast to ${this.campaignPreview()?.recipientCount ?? 0} opted-in contacts?`)) return;
+    this.saving.set(true); this.error.set('');
+    this.tenantApi.launchCampaign(id).subscribe({
+      next: () => { this.saving.set(false); this.draftCampaignId.set(''); this.notice.set('Broadcast queued. Delivery status will update as Meta responds.'); this.loadCampaigns(); },
+      error: error => { this.saving.set(false); this.showError(error); this.loadCampaigns(); }
+    });
+  }
+
+  loadAutoReply(): void { this.tenantApi.getAutoReply().subscribe({ next: value => this.autoReply.set(value), error: error => this.showError(error) }); }
+
+  updateAutoReply<K extends keyof AutoReplySettings>(key: K, value: AutoReplySettings[K]): void {
+    this.autoReply.update(current => ({ ...current, [key]: value }));
+  }
+
+  saveAutoReply(): void {
+    this.saving.set(true); this.error.set('');
+    this.tenantApi.saveAutoReply(this.autoReply()).subscribe({
+      next: value => { this.saving.set(false); this.autoReply.set(value); this.notice.set('Automatic replies saved.'); },
       error: error => { this.saving.set(false); this.showError(error); }
     });
   }

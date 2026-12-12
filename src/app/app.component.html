@@ -5,9 +5,9 @@
     </a>
 
     <div class="workspace-label">WORKSPACE</div>
-    <button class="tenant-picker" type="button" (click)="go('onboarding')">
-      <span class="tenant-avatar">{{ selectedTenant()?.phoneNumberId?.slice(-2) ?? '＋' }}</span>
-      <span class="tenant-copy"><strong>{{ selectedTenant()?.phoneNumberId ?? 'Connect a number' }}</strong><small>{{ selectedTenant()?.messagingTier ?? 'Set up your workspace' }}</small></span>
+    <button class="tenant-picker" type="button" disabled>
+      <span class="tenant-avatar">{{ selectedTenant()?.phoneNumberId?.slice(-2) ?? '—' }}</span>
+      <span class="tenant-copy"><strong>{{ selectedTenant()?.phoneNumberId ?? 'No connected number' }}</strong><small>{{ selectedTenant()?.messagingTier ?? 'Workspace' }}</small></span>
       <span class="picker-chevron">⌄</span>
     </button>
     <label class="tenant-select-label" for="tenant-select">Switch workspace</label>
@@ -23,17 +23,18 @@
       <button [class.active]="section() === 'overview'" (click)="go('overview')"><span class="nav-icon">⌂</span> Overview</button>
       <button [class.active]="section() === 'contacts'" (click)="go('contacts')"><span class="nav-icon">◉</span> Contacts <span class="nav-count">{{ contacts().length }}</span></button>
       <button [class.active]="section() === 'inbox'" (click)="go('inbox')"><span class="nav-icon">▤</span> Inbox @if (inbox()?.activeContactCount) { <span class="nav-count">{{ inbox()?.activeContactCount }}</span> }</button>
+      <button [class.active]="section() === 'campaigns'" (click)="go('campaigns')"><span class="nav-icon">➤</span> Broadcasts</button>
+      <button [class.active]="section() === 'automation'" (click)="go('automation')"><span class="nav-icon">⚙</span> Auto-replies</button>
     </nav>
 
     <div class="sidebar-spacer"></div>
     <div class="sidebar-note"><span class="live-dot"></span><span><strong>WhatsApp connection</strong><small>Managed by Meta</small></span><span class="status-check">✓</span></div>
-    <button class="admin-link" [class.active]="section() === 'onboarding'" (click)="go('onboarding')"><span class="nav-icon">＋</span> Add a workspace</button>
     <div class="profile"><span class="profile-avatar">S</span><span><strong>Successful admin</strong><small>Workspace owner</small></span><button aria-label="Profile menu">···</button></div>
   </aside>
 
   <main class="main-content">
     <header class="topbar">
-      <div class="breadcrumbs"><span>Workspace</span><b>/</b><strong>{{ section() === 'onboarding' ? 'Admin onboarding' : section() | titlecase }}</strong></div>
+      <div class="breadcrumbs"><span>Workspace</span><b>/</b><strong>{{ section() | titlecase }}</strong></div>
       <div class="top-actions"><span class="system-status"><i></i> All systems normal</span><button class="help-button">? <span>Help</span></button><span class="top-avatar">R</span></div>
     </header>
 
@@ -43,7 +44,7 @@
     @if (section() === 'overview') {
       <section class="page-heading"><div><p class="eyebrow">{{ today | date:'EEEE, MMMM d, y' | uppercase }}</p><h1>Good morning<span class="sun">✳</span></h1><p class="subheading">Here’s what’s happening with your WhatsApp workspace.</p></div><button class="primary-button" (click)="go('contacts')"><span>＋</span> Add a contact</button></section>
       @if (!selectedTenant()) {
-        <section class="empty-setup"><div class="setup-icon">✦</div><h2>Your workspace starts here</h2><p>Connect a WhatsApp Business number, then manage contacts and customer conversations from one place.</p><button class="primary-button" (click)="go('onboarding')">Connect WhatsApp number <span>→</span></button></section>
+        <section class="empty-setup"><div class="setup-icon">✦</div><h2>No workspace is connected</h2><p>Ask your Successful administrator to connect a WhatsApp Business number.</p></section>
       } @else {
         <section class="stats-grid">
           <article class="stat-card"><div class="stat-top"><span>Total contacts</span><span class="stat-icon lilac">◉</span></div><strong>{{ contacts().length }}</strong><small><span class="trend">↗</span> Contact list for this workspace</small><div class="sparkline purple"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article>
@@ -84,14 +85,34 @@
       </section>
     }
 
-    @if (section() === 'onboarding') {
-      <section class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Connect a workspace</h1><p class="subheading">Bring a WhatsApp Business number into Successful.</p></div></section>
-      <div class="onboarding-layout"><section class="panel onboarding-card"><div class="onboarding-intro"><div class="onboard-icon">✳</div><div><h2>WhatsApp Business setup</h2><p>Enter your Meta Business Platform credentials. Secrets are stored in the configured Key Vault.</p></div></div>
-        <form class="onboarding-form" (ngSubmit)="createTenant()"><div class="field-grid"><label><span>WHATSAPP BUSINESS ACCOUNT ID</span><input name="wabaId" [(ngModel)]="onboarding.wabaId" placeholder="e.g. 102938475610" required maxlength="64"><small>Found in your Meta Business settings.</small></label><label><span>PHONE NUMBER ID</span><input name="phoneNumberId" [(ngModel)]="onboarding.phoneNumberId" placeholder="e.g. 109876543210" required maxlength="64"><small>The ID of the number connected to WhatsApp.</small></label></div><label><span>PERMANENT ACCESS TOKEN</span><input type="password" name="token" [(ngModel)]="onboarding.permanentAccessToken" placeholder="Paste your system user token" required maxlength="4096"><small>Stored securely in Key Vault and never shown again.</small></label><div class="field-grid"><label><span>WEBHOOK VERIFY TOKEN <em>OPTIONAL</em></span><input name="webhook" [(ngModel)]="onboarding.webhookVerifyToken" placeholder="Generate one automatically"></label><label><span>GRAPH API VERSION</span><input name="version" [(ngModel)]="onboarding.graphApiVersion" placeholder="25.0" maxlength="16"></label></div><div class="form-footer"><p><span class="secure-icon">▣</span> Credentials are encrypted and stored securely.</p><button class="primary-button" type="submit" [disabled]="saving() || !onboarding.wabaId || !onboarding.phoneNumberId || !onboarding.permanentAccessToken">{{ saving() ? 'Connecting…' : 'Connect workspace' }} <span>→</span></button></div></form>
-      </section><aside class="onboarding-aside"><div class="aside-illustration"><span class="orb orb-one"></span><span class="orb orb-two"></span><div class="phone-illustration"><span class="phone-top"></span><span class="phone-bubble">Hello there!<br><i></i></span><span class="phone-bubble right">Welcome 👋<br><i></i></span><span class="phone-input"></span></div><div class="floating-check">✓</div></div><h3>Before you connect</h3><ul><li><span>✓</span> Your Meta business is verified</li><li><span>✓</span> A phone number is registered</li><li><span>✓</span> A system user token is ready</li></ul><div class="aside-help">Need help getting started? <a href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noreferrer">View Meta’s guide ↗</a></div></aside></div>
-      @if (created(); as result) { <section class="panel created-panel"><div class="created-check">✓</div><div><h2>Workspace connected</h2><p>Tenant ID <code>{{ result.tenantId }}</code></p>@if (result.webhookVerifyTokenGenerated && result.generatedWebhookVerifyToken) { <div class="token-once"><strong>Copy your generated webhook verify token now</strong><code>{{ result.generatedWebhookVerifyToken }}</code></div> }</div></section> }
-      <section class="connected-list"><div class="connected-heading"><div><h2>Connected workspaces</h2><p>{{ tenants().length }} WhatsApp number{{ tenants().length === 1 ? '' : 's' }} connected</p></div></div>@for (tenant of tenants(); track tenant.tenantId) { <button class="connected-row" (click)="selectTenant(tenant.tenantId); go('overview')"><span class="wa-badge">◉</span><span><strong>+{{ tenant.phoneNumberId }}</strong><small>WABA {{ tenant.wabaId }} · {{ tenant.messagingTier }}</small></span><span class="health-pill">{{ tenant.phoneNumberQualityRating }} <i></i></span><span class="connected-arrow">→</span></button> } @if (!tenants().length) { <div class="empty-connected">No workspaces connected yet.</div> }</section>
+    @if (section() === 'campaigns') {
+      <section class="page-heading"><div><p class="eyebrow">CUSTOMER OUTREACH</p><h1>Broadcasts</h1><p class="subheading">Send an approved WhatsApp marketing template to opted-in contacts.</p></div><button class="secondary-button" (click)="loadTemplates(); loadCampaigns()">↻ Refresh</button></section>
+      <section class="panel onboarding-card"><div class="panel-heading"><div><h2>Create a broadcast</h2><p>Templates are synced from Meta. Copy changes in WhatsApp Manager, then refresh here.</p></div></div>
+        <form class="onboarding-form" (ngSubmit)="createCampaignDraft()">
+          <label><span>APPROVED MARKETING TEMPLATE</span><select [ngModel]="selectedTemplate()" (ngModelChange)="onTemplateChange($event)" name="template" required><option value="">Select a template</option>@for (template of templates(); track template.id) { @if (template.status === 'APPROVED' && template.category === 'MARKETING') { <option [value]="template.id">{{ template.name }} · {{ template.language }}</option> } }</select><small>Only Meta-approved marketing templates can be launched.</small></label>
+          <label><span>RECIPIENT SOURCE <em>OPTIONAL</em></span><input [ngModel]="segmentSource()" (ngModelChange)="onSegmentSourceChange($event)" name="source" placeholder="Leave blank to include all opted-in contacts"><small>Contacts must have recorded opt-in. Matching is exact.</small></label>
+          <button class="secondary-button" type="button" [disabled]="saving()" (click)="previewRecipients()">Preview recipients</button>
+          @if (campaignPreview(); as preview) { <p class="preview-count">{{ preview.recipientCount }} opted-in recipient{{ preview.recipientCount === 1 ? '' : 's' }}{{ preview.recipientLimit ? ' · limit ' + preview.recipientLimit : '' }}{{ preview.withinLimit ? '' : ' · exceeds this workspace limit' }}</p> }
+          <label><span>TEMPLATE PARAMETERS JSON <em>OPTIONAL</em></span><textarea [ngModel]="templateComponentsJson()" (ngModelChange)="onComponentsChange($event)" name="components" rows="4" spellcheck="false"></textarea><small>Use [] for templates without variables. For dynamic templates, enter Meta's component parameters as a JSON array.</small></label>
+          <div class="form-footer"><p>Campaign drafts keep the chosen template version. Only opted-in contacts are included.</p><button class="primary-button" [disabled]="saving() || !selectedTemplate() || !campaignPreview()?.withinLimit || !campaignPreview()?.recipientCount">{{ saving() ? 'Saving…' : 'Create draft' }} <span>→</span></button></div>
+        </form>
+        @if (draftCampaignId()) { <div class="form-footer launch-confirm"><p>Review the preview above. Launching sends to every opted-in recipient in that audience.</p><button class="primary-button" [disabled]="saving()" (click)="launchDraft()">Launch broadcast <span>→</span></button></div> }
+      </section>
+      <section class="panel table-panel"><div class="panel-heading"><div><h2>Recent broadcasts</h2><p>Refresh to check latest delivery progress.</p></div></div><div class="table-wrap"><table><thead><tr><th>TEMPLATE</th><th>STATUS</th><th>RECIPIENTS</th><th>SENT</th><th>FAILED</th></tr></thead><tbody>@for (campaign of campaigns(); track campaign.id) { <tr><td><strong>{{ campaign.templateName }}</strong></td><td><span class="status-chip">{{ campaign.status }}</span></td><td>{{ campaign.targetRecipientCount }}</td><td>{{ campaign.sentCount }}</td><td>{{ campaign.failedCount }}</td></tr> }</tbody></table></div>@if (!campaigns().length) { <div class="table-empty">No broadcasts yet.</div> }</section>
     }
+
+    @if (section() === 'automation') {
+      <section class="page-heading"><div><p class="eyebrow">CUSTOMER SERVICE</p><h1>Automatic replies</h1><p class="subheading">Welcome customers and answer the QUOTE keyword during their open service window.</p></div></section>
+      <section class="panel onboarding-card"><div class="panel-heading"><div><h2>Inbound message automation</h2><p>Keyword replies take priority over the welcome response.</p></div></div>
+        <form class="onboarding-form" (ngSubmit)="saveAutoReply()">
+          <label class="toggle-row"><input type="checkbox" [ngModel]="autoReply().enabled" (ngModelChange)="updateAutoReply('enabled', $event)" name="enabled"><span><strong>Enable automatic replies</strong><small>Welcome sends once per new 24-hour conversation. QUOTE replies take priority, and webhook retries do not resend messages.</small></span></label>
+          <label><span>WELCOME RESPONSE</span><textarea [ngModel]="autoReply().welcomeReplyText" (ngModelChange)="updateAutoReply('welcomeReplyText', $event)" name="welcome" rows="4" maxlength="4096"></textarea></label>
+          <div class="field-grid"><label><span>QUOTE KEYWORD</span><input [ngModel]="autoReply().quoteKeyword" (ngModelChange)="updateAutoReply('quoteKeyword', $event)" name="keyword" maxlength="64"></label><label><span>RESPONSE TO KEYWORD</span><textarea [ngModel]="autoReply().quoteReplyText" (ngModelChange)="updateAutoReply('quoteReplyText', $event)" name="quote" rows="4" maxlength="4096"></textarea></label></div>
+          <div class="form-footer"><p>Enter the current price and order details in the keyword response.</p><button class="primary-button" [disabled]="saving()">Save replies <span>→</span></button></div>
+        </form>
+      </section>
+    }
+
     <footer class="page-footer"><span>© 2026 Successful</span><span>Built for better conversations <i>♥</i></span><a href="/health" target="_blank">API status ↗</a></footer>
   </main>
 </div>
