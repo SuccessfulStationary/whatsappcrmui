@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AdminApiService, TenantApiService } from './api.services';
 import { AutoReplySettings, Campaign, CampaignPreview, Contact, Inbox, PhoneHealth, Tenant, WhatsAppTemplate } from './api.models';
@@ -15,7 +15,7 @@ type Section = 'overview' | 'contacts' | 'inbox' | 'campaigns' | 'automation';
   imports: [CommonModule, FormsModule],
   templateUrl: './app.component.html'
 })
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, OnDestroy {
   readonly today = new Date();
   private readonly adminApi = inject(AdminApiService);
   readonly auth = inject(AuthService);
@@ -49,8 +49,10 @@ export class AppComponent implements OnInit {
   newPassword = '';
   authBusy = false;
   authError = '';
+  private inboxRefreshHandle: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void { if (this.auth.authenticated() && !this.auth.mustChangePassword()) this.loadTenants(); }
+  ngOnDestroy(): void { this.stopInboxPolling(); }
 
   login(): void {
     this.authBusy = true; this.authError = '';
@@ -75,7 +77,7 @@ export class AppComponent implements OnInit {
     });
   }
 
-  logout(): void { this.auth.clear(); this.tenants.set([]); this.inbox.set(null); this.contacts.set([]); }
+  logout(): void { this.stopInboxPolling(); this.auth.clear(); this.tenants.set([]); this.inbox.set(null); this.contacts.set([]); }
 
   loadTenants(selectId?: string): void {
     this.adminApi.listTenants().subscribe({
@@ -98,6 +100,7 @@ export class AppComponent implements OnInit {
   go(section: Section): void {
     this.section.set(section);
     this.error.set('');
+    if (section === 'inbox') this.startInboxPolling(); else this.stopInboxPolling();
     if (section === 'contacts') this.loadContacts();
     if (section === 'inbox') this.loadInbox();
     if (section === 'campaigns') { this.loadTemplates(); this.loadCampaigns(); }
@@ -135,6 +138,22 @@ export class AppComponent implements OnInit {
     if (!this.tenantSelection.selectedTenantId()) return;
     if (showLoading) this.loading.set(true);
     this.tenantApi.getInbox().subscribe({ next: result => { this.inbox.set(result); this.loading.set(false); }, error: error => { this.loading.set(false); this.showError(error); } });
+  }
+
+  private startInboxPolling(): void {
+    this.stopInboxPolling();
+    this.inboxRefreshHandle = setInterval(() => {
+      if (this.section() === 'inbox' && this.auth.authenticated() && !this.auth.mustChangePassword()) {
+        this.loadInbox(false);
+      }
+    }, 10_000);
+  }
+
+  private stopInboxPolling(): void {
+    if (this.inboxRefreshHandle !== null) {
+      clearInterval(this.inboxRefreshHandle);
+      this.inboxRefreshHandle = null;
+    }
   }
 
   sendReply(contactId: string): void {
