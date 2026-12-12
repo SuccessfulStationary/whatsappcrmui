@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { AdminApiService, TenantApiService } from './api.services';
 import { AutoReplySettings, Campaign, CampaignPreview, Contact, Inbox, PhoneHealth, Tenant, WhatsAppTemplate } from './api.models';
 import { TenantSelectionService } from './tenant-selection.service';
+import { AuthService } from './auth.service';
 
 type Section = 'overview' | 'contacts' | 'inbox' | 'campaigns' | 'automation';
 
@@ -17,6 +18,7 @@ type Section = 'overview' | 'contacts' | 'inbox' | 'campaigns' | 'automation';
 export class AppComponent implements OnInit {
   readonly today = new Date();
   private readonly adminApi = inject(AdminApiService);
+  readonly auth = inject(AuthService);
   private readonly tenantApi = inject(TenantApiService);
   readonly tenantSelection = inject(TenantSelectionService);
   readonly tenants = signal<Tenant[]>([]);
@@ -41,8 +43,39 @@ export class AppComponent implements OnInit {
 
   newContact = { phone: '', source: 'manual-import' };
   replyDraft: Record<string, string | undefined> = {};
+  loginEmail = 'info@successful.ind.in';
+  loginPassword = '';
+  currentPassword = '';
+  newPassword = '';
+  authBusy = false;
+  authError = '';
 
-  ngOnInit(): void { this.loadTenants(); }
+  ngOnInit(): void { if (this.auth.authenticated() && !this.auth.mustChangePassword()) this.loadTenants(); }
+
+  login(): void {
+    this.authBusy = true; this.authError = '';
+    this.auth.login(this.loginEmail, this.loginPassword).subscribe({
+      next: result => { this.authBusy = false; this.loginPassword = ''; if (!result.mustChangePassword) this.loadTenants(); },
+      error: error => { this.authBusy = false; this.authError = error?.error?.error ?? 'Sign-in failed. Check your credentials and try again.'; }
+    });
+  }
+
+  changePassword(): void {
+    this.authBusy = true; this.authError = '';
+    this.auth.changePassword(this.currentPassword, this.newPassword).subscribe({
+      next: () => {
+        const password = this.newPassword;
+        this.currentPassword = ''; this.newPassword = '';
+        this.auth.login(this.loginEmail, password).subscribe({
+          next: () => { this.authBusy = false; this.loadTenants(); },
+          error: () => { this.authBusy = false; this.auth.clear(); this.authError = 'Password changed. Sign in again with your new password.'; }
+        });
+      },
+      error: error => { this.authBusy = false; this.authError = error?.error?.error ?? 'Could not change password.'; }
+    });
+  }
+
+  logout(): void { this.auth.clear(); this.tenants.set([]); this.inbox.set(null); this.contacts.set([]); }
 
   loadTenants(selectId?: string): void {
     this.adminApi.listTenants().subscribe({

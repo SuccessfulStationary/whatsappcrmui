@@ -1,3 +1,4 @@
+@if (auth.authenticated() && !auth.mustChangePassword()) {
 <div class="app-shell">
   <aside class="sidebar">
     <a class="brand" href="#home" (click)="$event.preventDefault(); go('overview')">
@@ -29,7 +30,7 @@
 
     <div class="sidebar-spacer"></div>
     <div class="sidebar-note"><span class="live-dot"></span><span><strong>WhatsApp connection</strong><small>Managed by Meta</small></span><span class="status-check">✓</span></div>
-    <div class="profile"><span class="profile-avatar">S</span><span><strong>Successful admin</strong><small>Workspace owner</small></span><button aria-label="Profile menu">···</button></div>
+    <div class="profile"><span class="profile-avatar">S</span><span><strong>{{ auth.email() }}</strong><small>Workspace owner</small></span><button aria-label="Sign out" title="Sign out" (click)="logout()">↪</button></div>
   </aside>
 
   <main class="main-content">
@@ -116,3 +117,31 @@
     <footer class="page-footer"><span>© 2026 Successful</span><span>Built for better conversations <i>♥</i></span><a href="/health" target="_blank">API status ↗</a></footer>
   </main>
 </div>
+} @else {
+  <main class="auth-page">
+    <section class="auth-card">
+      <img src="/brand-logo.png" alt="Successful" class="auth-logo">
+      @if (auth.mustChangePassword()) {
+        <p class="auth-eyebrow">SECURE YOUR ACCOUNT</p><h1>Choose a new password</h1>
+        <p class="auth-description">Set a personal password before continuing to your workspace.</p>
+        <form (ngSubmit)="changePassword()">
+          <label>Current password<input name="currentPassword" type="password" [(ngModel)]="currentPassword" autocomplete="current-password" required></label>
+          <label>New password<input name="newPassword" type="password" [(ngModel)]="newPassword" autocomplete="new-password" minlength="12" required></label>
+          <small class="auth-hint">Use at least 12 characters.</small>
+          @if (authError) { <p class="auth-error">{{ authError }}</p> }
+          <button class="primary-button auth-submit" [disabled]="authBusy || newPassword.length < 12">{{ authBusy ? 'Saving…' : 'Update password' }}</button>
+        </form>
+      } @else {
+        <p class="auth-eyebrow">SUCCESSFUL · WHATSAPP CRM</p><h1>Welcome back</h1>
+        <p class="auth-description">Sign in to manage your WhatsApp workspace.</p>
+        <form (ngSubmit)="login()">
+          <label>Email<input name="email" type="email" [(ngModel)]="loginEmail" autocomplete="username" required></label>
+          <label>Password<input name="password" type="password" [(ngModel)]="loginPassword" autocomplete="current-password" required></label>
+          @if (authError) { <p class="auth-error">{{ authError }}</p> }
+          <button class="primary-button auth-submit" [disabled]="authBusy || !loginEmail || !loginPassword">{{ authBusy ? 'Signing in…' : 'Sign in' }} <span>→</span></button>
+        </form>
+      }
+      <p class="auth-footnote">Protected access for authorized Successful team members.</p>
+    </section>
+  </main>
+}
