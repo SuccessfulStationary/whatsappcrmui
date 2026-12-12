@@ -17,6 +17,11 @@ type Section = 'overview' | 'contacts' | 'inbox' | 'campaigns' | 'automation';
 })
 export class AppComponent implements OnInit, OnDestroy {
   readonly today = new Date();
+  readonly currentTime = signal(new Date());
+  readonly greeting = computed(() => {
+    const hour = this.currentTime().getHours();
+    return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  });
   private readonly adminApi = inject(AdminApiService);
   readonly auth = inject(AuthService);
   private readonly tenantApi = inject(TenantApiService);
@@ -24,6 +29,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly tenants = signal<Tenant[]>([]);
   readonly contacts = signal<Contact[]>([]);
   readonly inbox = signal<Inbox | null>(null);
+  readonly selectedContactId = signal<string | null>(null);
   readonly health = signal<PhoneHealth | null>(null);
   readonly section = signal<Section>('overview');
   readonly loading = signal(false);
@@ -50,9 +56,16 @@ export class AppComponent implements OnInit, OnDestroy {
   authBusy = false;
   authError = '';
   private inboxRefreshHandle: ReturnType<typeof setInterval> | null = null;
+  private greetingRefreshHandle: ReturnType<typeof setInterval> | null = null;
 
-  ngOnInit(): void { if (this.auth.authenticated() && !this.auth.mustChangePassword()) this.loadTenants(); }
-  ngOnDestroy(): void { this.stopInboxPolling(); }
+  ngOnInit(): void {
+    this.greetingRefreshHandle = setInterval(() => this.currentTime.set(new Date()), 60_000);
+    if (this.auth.authenticated() && !this.auth.mustChangePassword()) this.loadTenants();
+  }
+  ngOnDestroy(): void {
+    this.stopInboxPolling();
+    if (this.greetingRefreshHandle !== null) clearInterval(this.greetingRefreshHandle);
+  }
 
   login(): void {
     this.authBusy = true; this.authError = '';
@@ -137,8 +150,20 @@ export class AppComponent implements OnInit, OnDestroy {
   loadInbox(showLoading = true): void {
     if (!this.tenantSelection.selectedTenantId()) return;
     if (showLoading) this.loading.set(true);
-    this.tenantApi.getInbox().subscribe({ next: result => { this.inbox.set(result); this.loading.set(false); }, error: error => { this.loading.set(false); this.showError(error); } });
+    this.tenantApi.getInbox().subscribe({
+      next: result => {
+        this.inbox.set(result);
+        const selectedId = this.selectedContactId();
+        if (!selectedId || !result.contacts.some(contact => contact.contactId === selectedId)) {
+          this.selectedContactId.set(result.contacts[0]?.contactId ?? null);
+        }
+        this.loading.set(false);
+      },
+      error: error => { this.loading.set(false); this.showError(error); }
+    });
   }
+
+  selectConversation(contactId: string): void { this.selectedContactId.set(contactId); }
 
   private startInboxPolling(): void {
     this.stopInboxPolling();
