@@ -3,12 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ConsentResult, Contact, CreateTenantRequest, CreatedTenant, Inbox, PhoneHealth, ReplyResult, Tenant, OptInRequest } from './api.models';
 import { TenantSelectionService } from './tenant-selection.service';
+import { environment } from '../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class AdminApiService {
   private readonly http = inject(HttpClient);
-  listTenants(): Observable<Tenant[]> { return this.http.get<Tenant[]>('/api/admin/tenants'); }
-  createTenant(request: CreateTenantRequest): Observable<CreatedTenant> { return this.http.post<CreatedTenant>('/api/admin/tenants', request); }
+  listTenants(): Observable<Tenant[]> { return this.http.get<Tenant[]>(`${environment.apiBaseUrl}/api/admin/tenants`); }
+  createTenant(request: CreateTenantRequest): Observable<CreatedTenant> { return this.http.post<CreatedTenant>(`${environment.apiBaseUrl}/api/admin/tenants`, request); }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -22,7 +23,7 @@ export class TenantApiService {
     return id;
   }
   private get headers(): HttpHeaders { return new HttpHeaders({ 'X-Tenant-Id': this.tenantId }); }
-  private get base(): string { return `/api/tenants/${this.tenantId}`; }
+  private get base(): string { return `${environment.apiBaseUrl}/api/tenants/${this.tenantId}`; }
 
   listContacts(search = ''): Observable<Contact[]> {
     const params = search ? new HttpParams().set('search', search) : new HttpParams();
