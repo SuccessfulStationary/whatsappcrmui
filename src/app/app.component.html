@@ -132,7 +132,7 @@
           <button class="primary-button auth-submit" [disabled]="authBusy || newPassword.length < 12">{{ authBusy ? 'Saving…' : 'Update password' }}</button>
         </form>
       } @else {
-        <p class="auth-eyebrow">SUCCESSFUL · WHATSAPP CRM</p><h1>Welcome back</h1>
+        <p class="auth-eyebrow">SUCCESSFUL · WHATSAPP CRM</p>
         <p class="auth-description">Sign in to manage your WhatsApp workspace.</p>
         <form (ngSubmit)="login()">
           <label>Email<input name="email" type="email" [(ngModel)]="loginEmail" autocomplete="username" required></label>
